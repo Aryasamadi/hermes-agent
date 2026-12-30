@@ -152,9 +152,9 @@ def _database_candidates(home: Path) -> list[Path]:
 
     # Multi-board Kanban DBs and additional SQLite stores are scoped to these
     # durable subtrees only; never scan caches, installs or the whole home.
-    durable_roots = [home / "cron", home / "kanban"]
+    durable_roots = [home / "cron", home / "kanban", home / "plugin-data"]
     for profile in profile_homes:
-        durable_roots.extend((profile / "cron", profile / "kanban"))
+        durable_roots.extend((profile / "cron", profile / "kanban", profile / "plugin-data"))
     for root in durable_roots:
         if root.is_dir() and not root.is_symlink():
             for path in root.rglob("*"):
