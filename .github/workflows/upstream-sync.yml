@@ -12,7 +12,6 @@ on:
 
 permissions:
   contents: write
-  pull-requests: write
 
 concurrency:
   group: hermes-upstream-sync
@@ -21,7 +20,7 @@ concurrency:
 jobs:
   sync:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 30
     steps:
       - name: Checkout fork with history
         uses: actions/checkout@v4
@@ -36,36 +35,37 @@ jobs:
           git remote add upstream https://github.com/NousResearch/hermes-agent.git
           git fetch upstream main
 
-      - name: Prepare upstream review snapshot
+      - name: Rebase fork features onto official upstream
         id: merge
         shell: bash
         run: |
           set -euo pipefail
-          branch="automation/upstream-sync"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git fetch origin main
           git fetch upstream main
-          git checkout -B "$branch" origin/main
+          git checkout -B automation/upstream-sync upstream/main
 
-          # This fork owns its GitHub Actions workflows. Compare and sync upstream
-          # source while deliberately excluding .github/workflows to avoid needing
-          # elevated workflow-file permissions for the default GITHUB_TOKEN.
-          if git diff --quiet origin/main upstream/main -- . ':(exclude).github/workflows/**'; then
-            echo "changed=false" >> "$GITHUB_OUTPUT"
-            echo "No upstream changes outside GitHub Actions workflow files."
-            exit 0
-          fi
+          # Reapply only the fork-owned feature commits on top of the current
+          # official tree. A whole-tree squash merge is unsafe here because
+          # this fork previously imported upstream as a snapshot, not ancestry.
+          feature_commits=(
+            33ba1eb7fe7c34db5607c837686611a928c3bac6
+            6efc17e063911b2ba62811374f4ab511888230cb
+            5155d577afe2dca878d8fce8358e3f53fdd1ac5b
+            22ac0f2f635937db126a9c18efb0d5e219ac84cf
+            94ee7679d48cf4245b3c36975c8aa8a2cbd173e6
+            738f3ac40e3860adfe69ea8e937657450fcc5b8a
+            bddff03a815065dd03083271eee71768bfb74de0
+          )
 
-          if ! git merge --squash --no-commit upstream/main; then
-            git reset --hard origin/main
-            echo "::error::Upstream sync has conflicts. No branch was pushed; resolve conflicts manually."
-            exit 1
-          fi
+          for commit in "${feature_commits[@]}"; do
+            echo "Applying fork feature commit $commit"
+            git cherry-pick --no-commit "$commit"
+          done
 
-          # Keep this fork's workflow definitions exactly as they are on main.
-          # Remove upstream-added workflow files too; checkout alone would leave
-          # untracked files (such as archive-inputs.yml) in the working tree.
+          # The fork owns its Actions workflows; keep their exact current
+          # definitions and discard upstream workflow additions/changes.
           if [ -d .github/workflows ]; then
             find .github/workflows -type f -delete
           fi
@@ -74,11 +74,11 @@ jobs:
 
           if git diff --cached --quiet; then
             echo "changed=false" >> "$GITHUB_OUTPUT"
-            echo "No effective changes after preserving fork-specific workflows."
+            echo "No feature or upstream changes to publish."
             exit 0
           fi
 
-          git commit -m "chore: propose upstream sync $(git rev-parse --short upstream/main)"
+          git commit -m "chore: sync upstream $(git rev-parse --short upstream/main) with fork features"
           echo "changed=true" >> "$GITHUB_OUTPUT"
 
       - name: Validate upstream sync and fork regressions
@@ -86,7 +86,6 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          uv_version="0.9.28"
           curl -LsSf https://astral.sh/uv/install.sh | sh
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
           export PATH="$HOME/.local/bin:$PATH"
