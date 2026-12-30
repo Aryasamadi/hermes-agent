@@ -9,6 +9,15 @@ on:
       - "tests/agent/test_reasoning_replay_routes.py"
       - "tests/agent/test_error_classifier_content_policy.py"
       - "tests/agent/test_nvidia_endpoint_entitlement.py"
+      - "tests/gateway/test_plugin_command_choice.py"
+      - "tests/gateway/test_startup_model_context_warmup.py"
+      - "tests/test_hermes_state_backup.py"
+      - "hermes_cli/plugin_choices.py"
+      - "hermes_cli/plugins_context.py"
+      - "gateway/slash_commands_model.py"
+      - "hermes_cli/model_switch_providers.py"
+      - "scripts/hermes_state_backup.py"
+      - "plugins/custom-model-manager/**"
       - ".github/workflows/focused-provider-tests.yml"
 
 permissions:
@@ -50,6 +59,9 @@ jobs:
             tests/agent/test_reasoning_replay_routes.py \
             tests/agent/test_error_classifier_content_policy.py \
             tests/agent/test_nvidia_endpoint_entitlement.py \
+            tests/gateway/test_plugin_command_choice.py \
+            tests/gateway/test_startup_model_context_warmup.py \
+            tests/test_hermes_state_backup.py \
             -q --tb=short
         env:
           OPENROUTER_API_KEY: ""
