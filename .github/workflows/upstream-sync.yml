@@ -81,25 +81,29 @@ jobs:
           git commit -m "chore: propose upstream sync $(git rev-parse --short upstream/main)"
           echo "changed=true" >> "$GITHUB_OUTPUT"
 
-      - name: Push review branch
+      - name: Validate upstream sync and fork regressions
         if: steps.merge.outputs.changed == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           set -euo pipefail
-          git push --force-with-lease origin automation/upstream-sync
+          uv_version="0.9.28"
+          curl -LsSf https://astral.sh/uv/install.sh | sh
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          export PATH="$HOME/.local/bin:$PATH"
+          uv python install 3.14
+          uv sync --locked --python 3.14 --extra all --group dev --group test
+          source .venv/bin/activate
+          python -m pytest \
+            tests/agent/test_nvidia_endpoint_entitlement.py \
+            tests/test_hermes_state_backup.py \
+            tests/gateway/test_plugin_command_choice.py \
+            tests/gateway/test_startup_model_context_warmup.py \
+            -q --tb=short
 
-      - name: Open or update upstream review PR
+      - name: Publish verified upstream update to main
         if: steps.merge.outputs.changed == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           set -euo pipefail
-          existing="$(gh pr list --repo "$GITHUB_REPOSITORY" --head automation/upstream-sync --base main --state open --json number --jq '.[0].number // empty')"
-          if [ -n "$existing" ]; then
-            echo "Updated existing upstream sync PR #$existing."
-          else
-            gh pr create               --repo "$GITHUB_REPOSITORY"               --base main               --head automation/upstream-sync               --title "chore: sync official Hermes upstream"               --body "Automated proposal to merge NousResearch/hermes-agent main into this fork. Review the diff and run the Telegram gateway checks before merging. This PR does not auto-merge."
-          fi
+          git push origin HEAD:main
+          echo "Verified upstream sync published to main: $(git rev-parse HEAD)"
