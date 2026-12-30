@@ -30,7 +30,7 @@ jobs:
           curl -fsSL https://hermes-agent.nousresearch.com/install.sh -o /tmp/install-hermes.sh
           # Install the same fork/branch that supplied this workflow and its custom plugin.
           export HERMES_REPO_URL="https://github.com/${GITHUB_REPOSITORY}.git"
-          bash /tmp/install-hermes.sh --channel main --non-interactive --skip-browser --skip-computer-use
+          bash /tmp/install-hermes.sh --channel main --commit "$GITHUB_SHA" --non-interactive --skip-browser --skip-computer-use
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
           export PATH="$HOME/.local/bin:$PATH"
           command -v hermes
