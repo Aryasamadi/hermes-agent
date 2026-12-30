@@ -104,7 +104,7 @@ async def test_a_chat_answers_the_plugin_command_choice_with_a_typed_number(monk
 async def test_a_chat_answers_plugin_command_free_text_with_the_next_message(monkeypatch):
     from hermes_cli import plugins as plugins_mod
     from hermes_cli.plugin_choices import ask_text
-    from tools import clarify_gateway
+    from approval import clarify_gateway
 
     adapter = _TextAdapter()
     runner = _runner(adapter)
