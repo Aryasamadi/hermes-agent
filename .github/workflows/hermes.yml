@@ -11,7 +11,32 @@ concurrency:
   queue: max
 
 jobs:
+  test:
+    name: Validate durable-state backup
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      - name: Install uv
+        uses: astral-sh/setup-uv@fac544c07dec837d0ccb6301d7b5580bf5edae39 # 8.2.0
+        with:
+          version: "0.9.28"
+          enable-cache: true
+          cache-dependency-glob: |
+            pyproject.toml
+            uv.lock
+      - name: Set up Python 3.14
+        run: uv python install 3.14
+      - name: Install test dependencies
+        run: uv sync --locked --python 3.14 --extra all --group dev --group test
+      - name: Run backup regression tests
+        run: |
+          source .venv/bin/activate
+          python -m pytest tests/test_hermes_state_backup.py -q --tb=short
+
   hermes:
+    needs: test
     runs-on: ubuntu-latest
     timeout-minutes: 360
 
