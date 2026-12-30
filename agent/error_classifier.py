@@ -466,7 +466,7 @@ _CONTENT_POLICY_BLOCKED_PATTERNS = (
     "prompt was flagged by our safety", "responses cannot be generated due to safety",
     "content_filter", "responsibleaipolicyviolation", "new_sensitive",
     "content exists risk", "data may contain inappropriate content", "data_inspection_failed",
-    # NVIDIA NIM / MiniMax input guardrail (HTTP 422) is a prompt-policy refusal.
+    # NVIDIA NIM / MiniMax input guardrail (HTTP 422).
     "input rejected by content safety screening", "rejected by content safety screening",
     "request blocked by content filter", "potentially violating our usage policy", "claude refused to respond",
     "blocked by content filtering policy", "rejected by the safety system", "blocked due to safety violations",
@@ -1053,17 +1053,10 @@ def _gemini_prompt_block_marker(exc: Any) -> Optional[bool]:
 
 
 def _is_nvidia_public_api_function_not_found(c: _Ctx) -> bool:
-    """NVIDIA hosted NIM 404 for an account-scoped Function it cannot resolve.
-
-    NVIDIA's hosted API uses this response when the account is not provisioned
-    for the public inference endpoint (or its account/Function mapping is broken).
-    It is deterministic for the account, not a transient 404 or a bad chat payload.
-    Require the native NVIDIA host so an unrelated custom endpoint's 404 is untouched.
-    """
+    """NVIDIA hosted NIM 404 for an account-scoped Function it cannot resolve."""
     if c.status_code != 404 or "function" not in c.msg or "not found for account" not in c.msg:
         return False
     from utils import base_url_host_matches
-
     return bool(c.base_url) and base_url_host_matches(c.base_url, "integrate.api.nvidia.com")
 
 
@@ -1076,9 +1069,6 @@ def _provider_special_cases(c: _Ctx) -> Optional[Verdict]:
     welcome = _nous_welcome_tier(c)
     if welcome is not None:
         return welcome
-    # NVIDIA hosted NIM: this account-scoped Function 404 is an endpoint entitlement/
-    # provisioning failure, not a retryable generic 404. Let the normal fallback chain
-    # try a different provider without rotating a healthy credential.
     if _is_nvidia_public_api_function_not_found(c):
         return _v(
             _R.provider_policy_blocked,

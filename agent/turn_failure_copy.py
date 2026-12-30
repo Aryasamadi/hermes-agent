@@ -264,6 +264,27 @@ def kept_answer_text(result: Any) -> bool:
     return bool((result.get("partial") or not result.get("failed")) and text.strip() != error.strip())
 
 
+# Hermes's own lines inside a streamed reply: the text around them is the model's.
+STREAM_RECONNECTING_NOTICE = "⚠ Connection dropped mid tool-call; reconnecting…"
+CODEX_RECONNECTING_NOTICE = "⚠ Connection dropped; reconnecting…"
+_STALLED_TOOL_NOTICE = ("⚠ Stream stalled mid tool-call ({names}); the action was not executed. "
+                        "Ask me to retry if you want to continue.")
+_STREAM_NOTICES_RE = re.compile(r"\s*(?:{}|{}|{})\s*".format(
+    re.escape(STREAM_RECONNECTING_NOTICE), re.escape(CODEX_RECONNECTING_NOTICE),
+    r"[^\n]*?".join(map(re.escape, _STALLED_TOOL_NOTICE.split("{names}")))))
+
+
+def stalled_tool_notice(names: list[str]) -> str:
+    """The line a reply gets when its stream died inside a tool call."""
+    more = f", +{len(names) - 3} more" if len(names) > 3 else ""
+    return _STALLED_TOOL_NOTICE.format(names=", ".join(names[:3]) + more)
+
+
+def without_stream_notices(text: str) -> str:
+    """*text* without the lines above, for a place where only the model's words may appear."""
+    return _STREAM_NOTICES_RE.sub("\n\n", text).strip() if _STREAM_NOTICES_RE.search(text) else text
+
+
 def is_goal_evidence_turn(result: Any) -> bool:
     """Whether the turn's reply is an answer the ``/goal`` and ``/loop --until`` judges may grade."""
     return classify_turn_outcome(result) in ("complete", "budget_handoff")
@@ -357,13 +378,6 @@ DATA_POLICY_FREE_MODEL_COPY = (
 def is_free_model(model: Any) -> bool:
     return str(model or "").strip().endswith(":free")
 
-
-_NVIDIA_PUBLIC_API_ENTITLEMENT_COPY = (
-    "NVIDIA's hosted inference endpoint could not resolve the Function registered for this "
-    "account. This 404 is commonly associated with missing `Public API Endpoints` access "
-    "or an NVIDIA-side account/Function mapping problem. Repeating the same request will not fix "
-    "it; check the account's NVIDIA API access or switch to another provider."
-)
 
 _NONRETRYABLE_DEFAULT_COPY = (
     "{label} rejected the request and retrying won't help. Pick another model with /model, "
@@ -721,6 +735,14 @@ def relogin_command_hint(provider: Any, agent: Any = None) -> str:
     return auth_add_command(slug)
 
 
+_NVIDIA_PUBLIC_API_ENTITLEMENT_COPY = (
+    "NVIDIA's hosted inference endpoint could not resolve the Function registered for this "
+    "account. This 404 is commonly associated with missing `Public API Endpoints` access "
+    "or an NVIDIA-side account/Function mapping problem. Repeating the same request will not fix "
+    "it; check the account's NVIDIA API access or switch to another provider."
+)
+
+
 def nonretryable_copy(
     classified: Any, *, provider: Any, model: Any, summary: str, prefix_suggestion: Optional[str] = None,
     agent: Any = None,
@@ -730,12 +752,12 @@ def nonretryable_copy(
     ``agent`` is the turn's agent: a sign-in it sent (a Claude Code login on Anthropic) gets the
     re-login copy even when the provider sits on the API-keys tab (#158828)."""
     label = provider_label_for(provider)
-    display = (getattr(classified, "error_context", None) or {}).get("display_message")
+    error_context = getattr(classified, "error_context", {}) or {}
+    display = error_context.get("display_message")
     if isinstance(display, str) and display.strip():
         # The provider worded the refusal and its next step itself (a CLI plugin naming the exact install or
         # sign-in command for THIS profile's login): shown as is, so every surface says what the provider says.
         return display.strip()
-    error_context = getattr(classified, "error_context", {}) or {}
     if error_context.get("provider_access") == "nvidia_public_api_endpoints":
         template = _NVIDIA_PUBLIC_API_ENTITLEMENT_COPY
     elif getattr(classified, "is_auth", False):

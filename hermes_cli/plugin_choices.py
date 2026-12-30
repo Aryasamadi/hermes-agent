@@ -28,7 +28,7 @@ from tools.context import asking_for_dispatched_call, is_interrupted
 
 logger = logging.getLogger(__name__)
 
-Asker = Callable[[str, Optional[list]], Optional[str]]
+Asker = Callable[[str, list], Optional[str]]
 Choice = str | dict
 
 _ASKER: ContextVar[Optional[Asker]] = ContextVar("plugin_choice_asker", default=None)
@@ -121,19 +121,6 @@ def request_approval(plugin_id: str, action: str, reason: str, rule_key: str = "
             fail_closed_when_no_human=True, autoapprove_log_prefix=f"plugin {plugin_id} request_approval",
             no_human_block_message=f"BLOCKED: plugin {plugin_id} asked for approval ({reason}) and nobody is present.")
         return result.get("approved") is True and not is_interrupted()
-
-
-def ask_text(question: str) -> Optional[str]:
-    """Ask the current slash-command user for a free-form text reply.
-
-    Only synchronous handlers may block for the answer; the clarify transport
-    receives None for choices so the next chat message is treated as free text.
-    """
-    asker = _ASKER.get()
-    if asker is None or refuses_event_loop("ask_text"):
-        return None
-    answer = asker(str(question), None)
-    return answer if isinstance(answer, str) else None
 
 
 def ask_choice(question: str, choices: list[Choice]) -> Optional[str]:

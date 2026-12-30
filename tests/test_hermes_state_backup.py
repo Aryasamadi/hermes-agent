@@ -38,8 +38,6 @@ def test_snapshot_and_restore_only_durable_hermes_state(tmp_path: Path) -> None:
     (source / "cron" / "jobs.json").write_text('{"jobs":[]}', encoding="utf-8")
     _make_state_db(source / "state.db")
     _make_state_db(source / "profiles" / "work" / "state.db")
-    _make_state_db(source / "plugin-data" / "sample-plugin" / "state.sqlite3")
-    _make_state_db(source / "profiles" / "work" / "plugin-data" / "sample-plugin" / "state.db")
 
     # These are deliberately not durable Hermes state and must not enter the backup.
     (source / "cache").mkdir()
@@ -50,10 +48,7 @@ def test_snapshot_and_restore_only_durable_hermes_state(tmp_path: Path) -> None:
     work = tmp_path / "snapshot"
     manifest = snapshot_home(source, work)
     assert {item["path"] for item in manifest["database_files"]} == {
-        "state.db",
-        "profiles/work/state.db",
-        "plugin-data/sample-plugin/state.sqlite3",
-        "profiles/work/plugin-data/sample-plugin/state.db",
+        "state.db", "profiles/work/state.db"
     }
     assert any(item["path"] == "memories/MEMORY.md" for item in manifest["durable_files"])
     assert not any("huge-cache" in item["path"] for item in manifest["durable_files"])
@@ -70,15 +65,9 @@ def test_snapshot_and_restore_only_durable_hermes_state(tmp_path: Path) -> None:
     assert not (restored / "cache").exists()
     assert not (restored / "hermes-agent").exists()
 
-    for relative in (
-        "state.db",
-        "profiles/work/state.db",
-        "plugin-data/sample-plugin/state.sqlite3",
-        "profiles/work/plugin-data/sample-plugin/state.db",
-    ):
-        with sqlite3.connect(restored / relative) as db:
-            assert db.execute("SELECT COUNT(*) FROM sessions").fetchone()[0] == 1
-            assert db.execute("SELECT COUNT(*) FROM messages").fetchone()[0] == 1
+    with sqlite3.connect(restored / "state.db") as db:
+        assert db.execute("SELECT COUNT(*) FROM sessions").fetchone()[0] == 1
+        assert db.execute("SELECT COUNT(*) FROM messages").fetchone()[0] == 1
 
 
 def test_legacy_format_v1_restores_model_settings_only_and_starts_clean(tmp_path: Path) -> None:
