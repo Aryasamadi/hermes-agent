@@ -95,7 +95,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          existing="$(gh pr list --repo "$GITHUB_REPOSITORY" --head "$GITHUB_REPOSITORY_OWNER:automation/upstream-sync" --base main --state open --json number --jq '.[0].number // empty')"
+          existing="$(gh pr list --repo "$GITHUB_REPOSITORY" --head automation/upstream-sync --base main --state open --json number --jq '.[0].number // empty')"
           if [ -n "$existing" ]; then
             echo "Updated existing upstream sync PR #$existing."
           else
