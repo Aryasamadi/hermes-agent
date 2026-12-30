@@ -536,6 +536,7 @@ class GatewayModelCommandsMixin:
             # in the background, and only the selected custom endpoint is probed live, so one
             # degraded provider can't stall the reply (#74003). Mirrors the GUI read path.
             non_blocking_catalogs=True, probe_custom_providers=True, probe_current_custom_provider=True,
+            fast_custom_probe=True,
         )
         adapter = self._delivery_adapter_for(ctx.source)
         if adapter is not None and getattr(type(adapter), "send_model_picker", None) is not None:
