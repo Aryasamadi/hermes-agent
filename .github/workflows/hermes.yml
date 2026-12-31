@@ -45,6 +45,7 @@ jobs:
       TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
       TELEGRAM_ALLOWED_USERS: ${{ secrets.TELEGRAM_ALLOWED_USER_ID }}
       HERMES_BACKUP_KEY: ${{ secrets.HERMES_BACKUP_KEY }}
+      HERMES_CUSTOM_PROVIDER_API_KEY: ${{ secrets.HERMES_CUSTOM_PROVIDER_API_KEY }}
 
     steps:
       - name: Install supported Hermes runtime
@@ -283,43 +284,35 @@ jobs:
           import httpx
           from hermes_cli.plugins import PluginContext
           from importlib.metadata import version
-          assert callable(getattr(PluginContext, 'ask_text', None)), 'PluginContext.ask_text is unavailable'
           assert callable(getattr(PluginContext, 'ask_choice', None)), 'PluginContext.ask_choice is unavailable'
           print(f'snowballstemmer {version("snowballstemmer")}: OK')
           print(f'httpx {httpx.__version__}: OK')
           print('pydantic-core native extension: OK')
           print('Hermes CLI imports: OK')
-          print('Interactive plugin prompts (ask_text/ask_choice): OK')
+          print('Plugin choice API: OK; custom provider credentials use the environment secret.')
           PY
           "$runtime_python" /tmp/hermes-runtime-check.py
 
           "$runtime_python" -m py_compile "$HERMES_HOME/plugins/custom-model-manager/__init__.py"
 
           cat > /tmp/hermes-plugin-smoke.py <<'PY'
+          import os
           from hermes_cli.plugins import discover_plugins, get_plugin_command_handler
-          from hermes_cli.plugin_choices import bind_asker
 
           discover_plugins()
           handler = get_plugin_command_handler('addmodel')
           if not callable(handler):
               raise SystemExit('ERROR: custom-model-manager did not register /addmodel')
 
-          text_answers = iter([
-              'Hermes deployment smoke test',
-              'https://example.invalid/v1',
-              'SMOKE-TEST-NOT-A-REAL-KEY',
-          ])
-
-          def fake_asker(_question, choices):
-              if choices is None:
-                  return next(text_answers)
-              return '❌ Reject'  # Never write a provider or touch config/.env in this smoke test.
-
-          with bind_asker(fake_asker):
-              result = handler('')
-          if result != 'Request rejected. No provider was saved.':
-              raise SystemExit(f'ERROR: /addmodel prompt smoke test failed: {result}')
-          print('custom-model-manager: /addmodel registered; ask_text + ask_choice passed; no data written.')
+          saved = os.environ.pop('HERMES_CUSTOM_PROVIDER_API_KEY', None)
+          try:
+              result = handler('SmokeTest https://example.invalid/v1')
+          finally:
+              if saved is not None:
+                  os.environ['HERMES_CUSTOM_PROVIDER_API_KEY'] = saved
+          if 'HERMES_CUSTOM_PROVIDER_API_KEY' not in result:
+              raise SystemExit(f'ERROR: /addmodel secret guard failed: {result}')
+          print('custom-model-manager: /addmodel registered; missing-secret guard passed; no credentials or config written.')
           PY
 
           PYTHONPATH="$HERMES_HOME/hermes-agent" "$runtime_python" /tmp/hermes-plugin-smoke.py
