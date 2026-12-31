@@ -156,36 +156,41 @@ def _add_provider(name: str, base_url: str, api_key: str) -> str:
 
 
 def _handle_add(raw_args: str, ctx=None) -> str:
-    """Register a provider without relying on a text-prompt API Hermes does not expose.
+    if raw_args.strip():
+        return "Run /addmodel without any arguments to add a provider."
 
-    The credential is supplied through the process environment (GitHub Actions secret),
-    never through Telegram command text, logs, or clarify buttons.
-    """
-    try:
-        args = shlex.split(raw_args.strip())
-    except ValueError:
-        return "Usage: /addmodel <provider name> <base URL>"
-    if len(args) < 2:
-        return (
-            "Usage: /addmodel <provider name> <base URL>\n"
-            "First add the GitHub Actions secret HERMES_CUSTOM_PROVIDER_API_KEY. "
-            "The API token must not be sent in Telegram."
-        )
-    name = args[0].strip()
-    base_url = args[1].strip().rstrip("/")
+    if ctx is None or not callable(getattr(ctx, "ask_text", None)):
+        return "❌ Interactive prompts are unavailable. Update Hermes to the latest main branch and restart the gateway, then try /addmodel again."
+
+    name = ctx.ask_text("Enter the provider name:")
     if not name:
-        return "❌ Provider name cannot be empty."
-    parsed_url = urlparse(base_url)
+        return "❌ No provider name was received. Nothing was saved."
+
+    base_url = ctx.ask_text("Enter the provider Base URL:")
+    if not base_url:
+        return "❌ No Base URL was received. Nothing was saved."
+    parsed_url = urlparse(base_url.strip())
     if parsed_url.scheme not in {"http", "https"} or not parsed_url.netloc:
         return "❌ Enter a valid URL beginning with http:// or https://."
-    if parsed_url.username or parsed_url.password:
-        return "❌ Do not put credentials in the Base URL."
-    api_key = os.environ.get("HERMES_CUSTOM_PROVIDER_API_KEY", "").strip()
+
+    api_key = ctx.ask_text("Enter the API token:")
     if not api_key:
-        return (
-            "❌ Provider API key is not configured. Add the repository Actions secret "
-            "HERMES_CUSTOM_PROVIDER_API_KEY, then restart the workflow."
-        )
+        return "❌ No API token was received. Nothing was saved."
+
+    name = name.strip()
+    base_url = base_url.strip().rstrip("/")
+    api_key = api_key.strip()
+    summary = (
+        "New provider details:\n"
+        f"Name: {name}\n"
+        f"Base URL: {base_url}\n"
+        "Token: received (value hidden)\n\n"
+        "Save this provider?"
+    )
+    decision = ctx.ask_choice(summary, ["✅ Confirm and save", "❌ Reject"])
+    if decision != "✅ Confirm and save":
+        return "Request rejected. No provider was saved."
+
     try:
         slug = _add_provider(name, base_url, api_key)
         return (
@@ -197,6 +202,7 @@ def _handle_add(raw_args: str, ctx=None) -> str:
         )
     except Exception as exc:
         return f"❌ Provider was not saved: {exc}"
+
 
 def _handle_list(raw_args: str = "") -> str:
     try:
