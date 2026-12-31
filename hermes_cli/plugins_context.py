@@ -782,6 +782,11 @@ class PluginContext(PluginCapabilityCtxMixin, PluginIdleTaskCtxMixin):
         from hermes_cli.plugin_choices import ask_choice
         return ask_choice(question, choices)
 
+    def ask_text(self, question: str) -> Optional[str]:
+        """From a sync slash-command handler, ask its user for a free-text reply via the clarify surface."""
+        from hermes_cli.plugin_choices import ask_text
+        return ask_text(question)
+
     def request_approval(self, action: str, reason: str, *, rule_key: str = "") -> bool:
         """While a tool call runs: ask the user to allow *action* (once, session, always or deny) on Hermes' own
         approval prompt. True only when a person allowed it; see ``plugin_choices.request_approval``."""
