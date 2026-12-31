@@ -167,7 +167,7 @@ def _handle_add(raw_args: str, ctx=None) -> str:
         return "Usage: /addmodel <provider name> <base URL>"
     if len(args) < 2:
         return (
-            "Usage: /addmodel <provider name> <base URL>\\n"
+            "Usage: /addmodel <provider name> <base URL>\n"
             "First add the GitHub Actions secret HERMES_CUSTOM_PROVIDER_API_KEY. "
             "The API token must not be sent in Telegram."
         )
@@ -189,10 +189,10 @@ def _handle_add(raw_args: str, ctx=None) -> str:
     try:
         slug = _add_provider(name, base_url, api_key)
         return (
-            "✅ Provider saved.\\n\\n"
-            f"Name: {name}\\n"
-            f"ID: custom:{slug}\\n"
-            f"Base URL: {base_url}\\n\\n"
+            "✅ Provider saved.\n\n"
+            f"Name: {name}\n"
+            f"ID: custom:{slug}\n"
+            f"Base URL: {base_url}\n\n"
             "Run /model to view available providers and models."
         )
     except Exception as exc:
