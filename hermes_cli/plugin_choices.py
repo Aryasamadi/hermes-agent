@@ -28,7 +28,7 @@ from tools.context import asking_for_dispatched_call, is_interrupted
 
 logger = logging.getLogger(__name__)
 
-Asker = Callable[[str, list], Optional[str]]
+Asker = Callable[[str, Optional[list[str]]], Optional[str]]
 Choice = str | dict
 
 _ASKER: ContextVar[Optional[Asker]] = ContextVar("plugin_choice_asker", default=None)
@@ -121,6 +121,23 @@ def request_approval(plugin_id: str, action: str, reason: str, rule_key: str = "
             fail_closed_when_no_human=True, autoapprove_log_prefix=f"plugin {plugin_id} request_approval",
             no_human_block_message=f"BLOCKED: plugin {plugin_id} asked for approval ({reason}) and nobody is present.")
         return result.get("approved") is True and not is_interrupted()
+
+
+def ask_text(question: str) -> Optional[str]:
+    """Ask the user for an open-ended text response through the current slash-command surface.
+
+    Uses the same clarify transport as ask_choice, but passes no choices so the gateway
+    captures the next typed message as the literal answer.
+    """
+    asker = _ASKER.get()
+    if asker is None:
+        return None
+    if _running_on_loop():
+        logger.warning("ask_text needs a sync slash-command handler: an async one would block the "
+                       "event loop that delivers the answer; returning None")
+        return None
+    answer = asker(str(question), None)
+    return answer.strip() if isinstance(answer, str) and answer.strip() else None
 
 
 def ask_choice(question: str, choices: list[Choice]) -> Optional[str]:
